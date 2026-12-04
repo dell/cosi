@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 Dell Inc. or its subsidiaries. All Rights Reserved.
+// Copyright © 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 //
 // This software contains the intellectual property of Dell Inc.
 // or is licensed to Dell Inc. from third parties. Use of this software
@@ -16,6 +16,8 @@ import (
 	"github.com/dell/csmlog"
 	"github.com/dell/goobjectscale/pkg/client/model"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc/codes"
 	cosi "sigs.k8s.io/container-object-storage-interface/proto"
 )
@@ -39,6 +41,11 @@ func (s *Server) DriverCreateBucket(ctx context.Context,
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
 
+	span.SetAttributes(
+		attribute.String("cosi.bucket.name", req.GetName()),
+		attribute.String("cosi.backend.id", s.backendID),
+		attribute.String("cosi.backend.namespace", s.namespace),
+	)
 	log.Infof("Creating Bucket %s", req.GetName())
 	createParams := &model.CreateBucketRequestParams{}
 	err := createParams.ParseFrom(req.GetParameters())
@@ -70,6 +77,9 @@ func (s *Server) DriverCreateBucket(ctx context.Context,
 	if err != nil && !errors.Is(err, model.ErrParameterNotFound) {
 		return nil, logAndTraceError(span, "error finding bucket", err, codes.Internal, "namespace", s.namespace, "bucket", req.GetName())
 	} else if err == nil && existingBucket != nil {
+		span.AddEvent("backend bucket already exists", trace.WithAttributes(
+			attribute.String("cosi.backend.bucket.name", existingBucket.Name),
+		))
 		return &cosi.DriverCreateBucketResponse{
 			BucketId: strings.Join([]string{s.backendID, existingBucket.Name}, "-"),
 		}, nil
@@ -92,6 +102,9 @@ func (s *Server) DriverCreateBucket(ctx context.Context,
 		return nil, logAndTraceError(span, "failed to create bucket", err, codes.Internal, "namespace", s.namespace, "bucket", req.GetName())
 	}
 
+	span.AddEvent("backend bucket created", trace.WithAttributes(
+		attribute.String("cosi.backend.bucket.name", bucket.Name),
+	))
 	log.Infof("Successfully created bucket %s in namespace %s", req.GetName(), s.namespace)
 	return &cosi.DriverCreateBucketResponse{BucketId: strings.Join([]string{s.backendID, bucket.Name}, "-")}, nil
 }

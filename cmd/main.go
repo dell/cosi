@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 Dell Inc. or its subsidiaries. All Rights Reserved.
+// Copyright © 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 //
 // This software contains the intellectual property of Dell Inc.
 // or is licensed to Dell Inc. from third parties. Use of this software
@@ -33,7 +33,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/dell/cosi/pkg/config"
-	"github.com/dell/cosi/pkg/driver"
+	cosidriver "github.com/dell/cosi/pkg/driver"
 	"github.com/dell/csmlog"
 )
 
@@ -131,22 +131,24 @@ func runMain() error {
 	sigs := make(chan os.Signal, 1)
 	// Listen for the SIGINT and SIGTERM signals.
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(sigs)
 
 	// Create a goroutine to listen for signals.
-	go func() {
-		// Wait for a signal.
-		sig := <-sigs
-		// Log that a signal was received.
-		log.Infof("Signal received: %v", sig)
-		// Cancel the context.
-		cancel()
-		// Exit the program with an error.
-		os.Exit(1)
-	}()
+	go handleSignal(ctx, sigs, cancel, osExit)
 
 	log.Info("COSI driver is starting")
 	// Run the driver.
 	return runBlocking(ctx, cfg, tracedServiceName)
+}
+
+func handleSignal(ctx context.Context, signals <-chan os.Signal, cancel context.CancelFunc, exit func()) {
+	select {
+	case sig := <-signals:
+		log.Infof("Signal received: %v", sig)
+		cancel()
+		exit()
+	case <-ctx.Done():
+	}
 }
 
 func updateDriverConfigParams(ctx context.Context, v *viper.Viper) error {

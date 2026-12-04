@@ -4,7 +4,7 @@
 # or its subsidiaries. Other trademarks may be trademarks of their respective
 # owners.
 
-.PHONY: copy-csm-common vendor go-code-tester
+.PHONY: copy-csm-common vendor
 
 copy-csm-common:
 	cp ../csm/config/csm-common.mk .
@@ -13,9 +13,3 @@ vendor: clean
 	go generate ./...
 	rm -rf vendor
 	GOPRIVATE=github.com go mod vendor
-
-go-code-tester:
-	git clone --depth 1 git@github.com:dell/actions.git temp-repo
-	cp temp-repo/go-code-tester/entrypoint.sh ./go-code-tester
-	chmod +x go-code-tester
-	rm -rf temp-repo
