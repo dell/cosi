@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 Dell Inc. or its subsidiaries. All Rights Reserved.
+// Copyright © 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 //
 // This software contains the intellectual property of Dell Inc.
 // or is licensed to Dell Inc. from third parties. Use of this software
@@ -12,6 +12,8 @@ package main_test
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	"sigs.k8s.io/container-object-storage-interface/client/apis/objectstorage/v1alpha1"
 
@@ -41,20 +43,21 @@ var _ = Describe("Bucket Access Grant for Brownfield Bucket", Ordered, Label("gr
 	// Background
 	BeforeEach(func(ctx context.Context) {
 		// Initialize variables
+		bucketName := fmt.Sprintf("my-brownfield-bucket-%d", time.Now().UnixNano())
 		grantBucket = &v1alpha1.Bucket{
 			TypeMeta: metav1.TypeMeta{
 				Kind:       "Bucket",
 				APIVersion: "objectstorage.k8s.io/v1alpha1",
 			},
 			ObjectMeta: metav1.ObjectMeta{
-				Name: "my-brownfield-bucket",
+				Name: bucketName,
 			},
 			Spec: v1alpha1.BucketSpec{
 				BucketClaim:      &v1.ObjectReference{},
 				BucketClassName:  "brownfield-grant-bucket-class",
 				DriverName:       "cosi.dellemc.com",
 				DeletionPolicy:   "Retain",
-				ExistingBucketID: DriverID + "-my-brownfield-bucket",
+				ExistingBucketID: DriverID + "-" + bucketName,
 				Parameters: map[string]string{
 					"id": DriverID,
 				},
@@ -86,7 +89,7 @@ var _ = Describe("Bucket Access Grant for Brownfield Bucket", Ordered, Label("gr
 			},
 			Spec: v1alpha1.BucketClaimSpec{
 				BucketClassName:    "brownfield-grant-bucket-class",
-				ExistingBucketName: "my-brownfield-bucket",
+				ExistingBucketName: bucketName,
 				Protocols: []v1alpha1.Protocol{
 					v1alpha1.ProtocolS3,
 				},
@@ -154,6 +157,7 @@ var _ = Describe("Bucket Access Grant for Brownfield Bucket", Ordered, Label("gr
 
 		By("Creating bucket on the Objectscale platform")
 		steps.CreateBucket(ctx, mgmtClient, Namespace, grantBucket)
+		steps.WaitForBucketInObjectStore(ctx, mgmtClient, Namespace, grantBucket.Name)
 
 		By("Creating Bucket")
 		steps.CreateBucketResource(ctx, bucketClient, grantBucket)

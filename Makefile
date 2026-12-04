@@ -48,9 +48,8 @@ build: codegen ##build project
 test: unit-test fuzz	##run unit and fuzzy tests
 
 .PHONY: unit-test
-unit-test: go-code-tester
-	GITHUB_OUTPUT=/dev/null \
-	./go-code-tester 90 "." "" "true" "" "" "./pks/provisioner/virtualdriver/fake|./pkg/provisioner/virtualdriver/fake|./pkg/provisioner/objectscale/mocks|./tests/integration/steps|./pkg/provisioner/virtualdriver"
+unit-test:
+	@bash -c 'eval "$$(cd ../.. && tools/get-project-ci-params.sh cosi)"; GITHUB_OUTPUT=/dev/null ../../.github/actions/go-code-tester/entrypoint.sh "$$CODE_COVERAGE_TARGET" "." "$$SKIP_LIST" "true" "$$SKIP_TEST" "$$RUN_TEST" "$$EXCLUDE_DIRECTORIES"'
 
 .PHONY: fuzz
 fuzz:	##run all possible fuzzy tests for 10s each

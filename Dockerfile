@@ -4,7 +4,6 @@
 
 ARG BASEIMAGE
 ARG GOIMAGE
-ARG VERSION="1.2.0"
 
 FROM $GOIMAGE as builder
 ARG VERSION
@@ -23,6 +22,7 @@ RUN make build
 
 FROM ${BASEIMAGE} AS final
 ARG VERSION
+ARG RELEASE
 
 WORKDIR /dell
 COPY --from=builder /workspace/build/cosi /dell/cosi
@@ -45,7 +45,7 @@ LABEL vendor="Dell Technologies" \
     name="cosi" \
     summary="COSI Driver for Dell Storage Systems" \
     description="COSI Driver for provisioning object storage from Dell Storage Systems" \
-    release="1.18.0" \
+    release=$RELEASE \
     version=$VERSION \
     license="Dell CSM Operator Apache License"
 

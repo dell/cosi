@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 Dell Inc. or its subsidiaries. All Rights Reserved.
+// Copyright © 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 //
 // This software contains the intellectual property of Dell Inc.
 // or is licensed to Dell Inc. from third parties. Use of this software
@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -55,6 +56,10 @@ func (s *Server) DriverCreateBucket(ctx context.Context,
 	defer span.End()
 
 	id := req.Parameters["id"]
+	span.SetAttributes(
+		attribute.String("cosi.bucket.name", req.GetName()),
+		attribute.String("cosi.backend.id", id),
+	)
 
 	// get the driver from driverset
 	// if there is no correct driver, log error, and return standard error message

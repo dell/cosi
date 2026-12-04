@@ -1,4 +1,4 @@
-// Copyright © 2023-2025 Dell Inc. or its subsidiaries. All Rights Reserved.
+// Copyright © 2023-2026 Dell Inc. or its subsidiaries. All Rights Reserved.
 //
 // This software contains the intellectual property of Dell Inc.
 // or is licensed to Dell Inc. from third parties. Use of this software
@@ -37,6 +37,41 @@ func CheckObjectScaleInstallation(ctx context.Context, client api.ClientSet, nam
 	gomega.Expect(err).ToNot(gomega.HaveOccurred())
 }
 
+// isBucketReady checks if a bucket is ready by verifying it exists and has a non-empty ID.
+func isBucketReady(bucket *model.Bucket) bool {
+	return bucket != nil && bucket.ID != ""
+}
+
+// WaitForBucketInObjectStore waits until ObjectScale has fully created a bucket with a valid ID.
+// This ensures the bucket is ready before Kubernetes resources are created, preventing race conditions.
+func WaitForBucketInObjectStore(ctx context.Context, client api.ClientSet, namespace, bucketName string) *model.Bucket {
+	parameters := map[string]string{"namespace": namespace}
+	var bucket *model.Bucket
+
+	attempt := 0
+	err := retry(ctx, attempts, sleep, func() error {
+		attempt++
+
+		var err error
+		bucket, err = client.Buckets().Get(ctx, bucketName, parameters)
+		if err != nil {
+			fmt.Printf("[WaitForBucketInObjectStore] attempt %d/%d: error fetching bucket %s: %v\n", attempt, attempts, bucketName, err)
+			return err
+		}
+
+		if !isBucketReady(bucket) {
+			fmt.Printf("[WaitForBucketInObjectStore] attempt %d/%d: bucket %s is not ready yet\n", attempt, attempts, bucketName)
+			return fmt.Errorf("bucket %s is not ready yet", bucketName)
+		}
+
+		fmt.Printf("[WaitForBucketInObjectStore] attempt %d/%d: bucket %s is ready\n", attempt, attempts, bucketName)
+		return nil
+	})
+
+	gomega.Expect(err).ToNot(gomega.HaveOccurred())
+	return bucket
+}
+
 // CheckBucketResourceInObjectStore Function checking if Bucket resource is in objectstore.
 func CheckBucketResourceInObjectStore(ctx context.Context, client api.ClientSet, namespace string, bucket *v1alpha1.Bucket) {
 	id, err := objectscale.GetBucketNameFromID(bucket.Status.BucketID)
@@ -55,9 +90,9 @@ func CheckBucketResourceInObjectStore(ctx context.Context, client api.ClientSet,
 			return err
 		}
 
-		if objectScaleBucket == nil {
-			fmt.Printf("[CheckBucketResourceInObjectStore] attempt %d/%d: bucket %s not found in ObjectStore\n", checkAttempt, attempts, id)
-			return fmt.Errorf("bucket %s not found in ObjectStore", id)
+		if !isBucketReady(objectScaleBucket) {
+			fmt.Printf("[CheckBucketResourceInObjectStore] attempt %d/%d: bucket %s is not ready in ObjectStore\n", checkAttempt, attempts, id)
+			return fmt.Errorf("bucket %s is not ready in ObjectStore", id)
 		}
 
 		fmt.Printf("[CheckBucketResourceInObjectStore] attempt %d/%d: bucket %s found in ObjectStore\n", checkAttempt, attempts, id)
